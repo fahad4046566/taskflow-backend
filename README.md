@@ -2,97 +2,154 @@
   <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
 </p>
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+# Taskflow — Backend
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+A lightweight, Jira/Trello-inspired project management API built with **NestJS**, **PostgreSQL**, and **Prisma** — featuring JWT authentication with refresh token rotation, role-based board access, and real-time card updates over WebSockets (backed by Redis for multi-instance broadcasting on Vercel's serverless platform).
 
-## Description
+**Live API:** [https://taskflow-backend-9bsg.vercel.app](https://taskflow-backend-9bsg.vercel.app)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+> This is a backend-only project (no frontend yet). Use a tool like Postman or Insomnia to interact with the endpoints below.
 
-## Project setup
+---
+
+## Features
+
+- **Authentication** — Register/login with bcrypt-hashed passwords, JWT access tokens, and rotating refresh tokens (hashed with SHA-256, stored server-side for revocation support)
+- **Boards & Membership** — Create boards, invite members with roles (`ADMIN`, `MEMBER`, `VIEWER`), and enforce ownership-based permissions on every route
+- **Lists & Cards** — Full Kanban structure: boards contain lists, lists contain cards, with position tracking for drag-and-drop ordering
+- **Card Assignees** — Assign any board member to a card (assignees must already be board members — enforced server-side)
+- **Comments** — Threaded comments per card, deletable only by their author
+- **Activity Log** — Automatic, structured audit trail (JSON `old_value`/`new_value` diffs) for actions like priority changes, comments, and assignments
+- **Real-time Updates** — Card changes broadcast instantly to everyone viewing that board via Socket.io, scoped to board-specific "rooms" so unrelated clients aren't notified
+- **Security-conscious design** — Consistent `404` (not `403`) responses on unauthorized access to avoid leaking resource existence; passwords and hashes never exposed in API responses
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Framework | NestJS (TypeScript) |
+| Database | PostgreSQL ([Neon](https://neon.tech)) |
+| ORM | Prisma 7 (driver adapters, no Rust engine) |
+| Auth | Passport.js, JWT (`@nestjs/jwt`), bcrypt |
+| Real-time | Socket.io + Redis adapter ([Upstash](https://upstash.com)) |
+| Validation | class-validator / class-transformer |
+| Hosting | Vercel (native WebSocket support, Fluid Compute) |
+
+---
+
+## Architecture Notes
+
+A few decisions worth calling out for anyone reviewing this project:
+
+- **Refresh tokens are hashed with SHA-256, not bcrypt.** bcrypt silently truncates input at 72 bytes, which caused every token sharing a payload prefix to collide during comparison. SHA-256 hashes the full string deterministically, which is what token-rotation lookups actually need.
+- **Token rotation on every refresh.** Each `/auth/refresh-token` call invalidates the old refresh token and issues a new access/refresh pair, so a leaked token has a short window of usefulness.
+- **Prisma Client is generated inside `src/`.** Prisma 7 requires a custom output path; generating outside `src/` meant the compiled `dist/` output (what Vercel actually deploys) didn't include it. Keeping it inside `src/` lets `tsc` treat it like any other source file.
+- **Redis is used for WebSocket broadcasting, not caching.** Vercel's serverless functions can spin up multiple isolated instances; a client connected to Instance A never hears from a client update handled by Instance B unless both are listening to the same Redis pub/sub channel.
+
+---
+
+## API Overview
+
+All protected routes require `Authorization: Bearer <access_token>`.
+
+### Auth
+| Method | Route | Description |
+|---|---|---|
+| POST | `/auth/register` | Create an account |
+| POST | `/auth/login` | Get an access + refresh token |
+| POST | `/auth/refresh-token` | Exchange a refresh token for a new pair |
+| GET | `/auth/profile` | Get the current user (protected) |
+
+### Boards
+| Method | Route | Description |
+|---|---|---|
+| POST | `/boards/create` | Create a board |
+| GET | `/boards/all` | List boards you own or are a member of |
+| GET | `/boards/:id` | Get a single board |
+| PATCH | `/boards/:id` | Update a board (owner only) |
+| DELETE | `/boards/:id` | Delete a board (owner only) |
+| POST | `/boards/:id/members` | Add a member (owner only) |
+| GET | `/boards/:id/members` | List members |
+| DELETE | `/boards/:id/members/:userId` | Remove a member (owner only) |
+
+### Lists
+| Method | Route | Description |
+|---|---|---|
+| POST | `/boards/:boardId/lists` | Create a list (owner only) |
+| GET | `/boards/:boardId/lists` | List all lists on a board |
+| GET | `/boards/:boardId/lists/:id` | Get a single list |
+| PATCH | `/lists/:id` | Update a list (owner only) |
+| DELETE | `/lists/:id` | Delete a list (owner only) |
+
+### Cards
+| Method | Route | Description |
+|---|---|---|
+| POST | `/lists/:listId/cards` | Create a card (owner only) |
+| GET | `/lists/:listId/cards` | List cards in a list |
+| GET | `/cards/:id` | Get a single card |
+| PATCH | `/cards/:id` | Update a card (owner only) |
+| DELETE | `/cards/:id` | Delete a card (owner only) |
+
+### Card Assignees
+| Method | Route | Description |
+|---|---|---|
+| POST | `/cards/:cardId/assignees` | Assign a board member to a card |
+| GET | `/cards/:cardId/assignees` | List assignees |
+| DELETE | `/cards/:cardId/assignees/:userId` | Unassign (owner only) |
+
+### Comments
+| Method | Route | Description |
+|---|---|---|
+| POST | `/cards/:cardId/comments` | Add a comment |
+| GET | `/cards/:cardId/comments` | List comments |
+| DELETE | `/comments/:id` | Delete your own comment |
+
+### WebSocket Events
+| Event | Direction | Payload |
+|---|---|---|
+| `joinBoard` | Client → Server | `boardId` |
+| `cardUpdated` | Server → Client | Updated card object |
+
+---
+
+## Running Locally
 
 ```bash
-$ npm install
+git clone https://github.com/fahad4046566/taskflow-backend.git
+cd taskflow-backend
+npm install
 ```
 
-## Compile and run the project
+Create a `.env` file:
+
+```
+DATABASE_URL="postgresql://..."
+JWT_SECRET="your-secret"
+JWT_EXPIRES_IN=7d
+REDIS_URL="rediss://..."
+```
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+npx prisma generate
+npx prisma migrate dev
+npm run start:dev
 ```
 
-## Run tests
+The API will be available at `http://localhost:3000`.
 
-```bash
-# unit tests
-$ npm run test
+---
 
-# e2e tests
-$ npm run test:e2e
+## Roadmap
 
-# test coverage
-$ npm run test:cov
-```
+- [ ] Unit and integration tests
+- [ ] `STATUS_CHANGED` / `CARD_CREATED` / `CARD_DELETED` activity log events
+- [ ] Frontend (Next.js)
+- [ ] Rate limiting
 
-## Deployment
+---
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+## Author
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
-
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+**Fahad Bashir** — self-taught full-stack developer, building toward a freelancing career.
