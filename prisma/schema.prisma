@@ -1,0 +1,141 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum BoardRole {
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum ActionType {
+  CARD_CREATED
+  CARD_UPDATED
+  CARD_DELETED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  ASSIGNEE_ADDED
+  ASSIGNEE_REMOVED
+  COMMENT_ADDED
+  DUE_DATE_CHANGED
+}
+
+enum Priority{
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  boards       Board[] 
+  boardMembers BoardMember[]
+  cardAssignees CardAssignee[]
+  comments      Comment[]
+  activityLogs  ActivityLog[]
+  refreshToken  RefreshToken[]
+}
+
+model RefreshToken {
+  id         Int      @id @default(autoincrement())
+  token      String   @unique
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+}
+
+model Board {
+  id           Int      @id @default(autoincrement())
+  creator         User     @relation(fields: [createdBy], references: [id])
+  title        String
+  description  String   
+  visibility   String   
+  createdBy   Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now())
+  lists        List[] 
+  boardMembers BoardMember[] 
+}
+
+model BoardMember {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  boardId      Int  
+  board        Board    @relation(fields: [boardId], references: [id])
+  user         User    @relation(fields: [userId], references: [id])
+  role         BoardRole    
+  joinedAt     DateTime @default(now())
+ 
+ @@unique([boardId, userId])
+}
+
+model List {
+  id           Int      @id @default(autoincrement())
+  boardId      Int
+  board        Board    @relation(fields: [boardId], references: [id])
+  title        String
+  position     Int   
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @default(now())
+  cards        Card[]
+}
+
+model Card {
+  id            Int      @id @default(autoincrement())
+  listId        Int
+  list          List    @relation(fields: [listId], references: [id])
+  title         String
+  description   String
+  dueDate       DateTime
+  position      Int   
+  priority      Priority 
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @default(now())
+  cardAssignees CardAssignee[]
+  comments      Comment[]
+  activityLogs  ActivityLog[]
+}
+
+model CardAssignee {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User    @relation(fields: [userId], references: [id])
+  cardId       Int
+  card         Card    @relation(fields: [cardId], references: [id])
+  assignedAt  DateTime
+
+  @@unique([cardId, userId])
+}
+
+model Comment {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User    @relation(fields: [userId], references: [id])
+  cardId       Int
+  card         Card    @relation(fields: [cardId], references: [id])
+  content      String  
+  createdAt    DateTime @default(now())
+}
+
+model ActivityLog {
+  id           Int      @id @default(autoincrement())
+  userId       Int
+  user         User    @relation(fields: [userId], references: [id])
+  cardId       Int
+  card         Card    @relation(fields: [cardId], references: [id])
+  actionType   ActionType
+  details      Json  
+  createdAt    DateTime @default(now())
+}
