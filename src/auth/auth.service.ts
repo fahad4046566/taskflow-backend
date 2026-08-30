@@ -53,7 +53,7 @@ export class AuthService {
     }
     const payload = { sub: user.id, email: user.email, jti: randomUUID() };
     const accessToken = await this.jwtService.signAsync(payload, {
-      expiresIn: '1d',
+      expiresIn: '15m',
     });
     const refreshToken = await this.jwtService.signAsync(payload, {
       expiresIn: '7d',
