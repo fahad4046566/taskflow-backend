@@ -10,7 +10,7 @@ import {
 } from '@nestjs/common';
 import { CardAssigneesService } from './card-assignees.service';
 import { CreateCardAssigneeDto } from './dto/create-card-assignee.dto';
-import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('cards')
 export class CardAssigneesController {

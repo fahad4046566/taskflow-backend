@@ -1,10 +1,10 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateCardDto } from './dto/create-card.dto';
 import { UpdateCardDto } from './dto/update-card.dto';
-import { PrismaService } from 'src/prisma/prisma.service';
-import { ActivityLogService } from 'src/activity-log/activity-log.service';
-import { BoardsGateway } from 'src/boards/boards.gateway';
-import { ActionType } from 'src/generated/prisma/enums';
+import { PrismaService } from '../prisma/prisma.service';
+import { ActivityLogService } from '../activity-log/activity-log.service';
+import { BoardsGateway } from '../boards/boards.gateway';
+import { ActionType } from '../generated/prisma/enums';
 
 @Injectable()
 export class CardsService {

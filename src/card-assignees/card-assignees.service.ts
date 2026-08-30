@@ -3,9 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ActivityLogService } from 'src/activity-log/activity-log.service';
-import { ActionType } from 'src/generated/prisma/enums';
-import { PrismaService } from 'src/prisma/prisma.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { ActivityLogService } from '../activity-log/activity-log.service';
+import { ActionType } from '../generated/prisma/enums';
 
 @Injectable()
 export class CardAssigneesService {
