@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from 'generated/prisma/client';
-import { ActionType } from 'generated/prisma/enums';
+import { Prisma } from 'src/generated/prisma/client';
+import { ActionType } from 'src/generated/prisma/enums';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()

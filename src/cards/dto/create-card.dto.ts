@@ -7,7 +7,7 @@ import {
   IsOptional,
   IsString,
 } from 'class-validator';
-import { Priority } from 'generated/prisma/enums';
+import { Priority } from 'src/generated/prisma/enums';
 
 export class CreateCardDto {
   @IsString()

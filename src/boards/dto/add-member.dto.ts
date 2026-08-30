@@ -1,5 +1,5 @@
 import { IsEnum, IsInt, IsNotEmpty } from 'class-validator';
-import { BoardRole } from 'generated/prisma/enums';
+import { BoardRole } from 'src/generated/prisma/enums';
 
 export class AddMemberDto {
   @IsInt()

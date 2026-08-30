@@ -2,7 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import { CreateCommentDto } from './dto/create-comment.dto';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { ActivityLogService } from 'src/activity-log/activity-log.service';
-import { ActionType } from 'generated/prisma/enums';
+import { ActionType } from 'src/generated/prisma/enums';
 
 @Injectable()
 export class CommentsService {

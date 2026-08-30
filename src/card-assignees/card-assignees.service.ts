@@ -3,8 +3,8 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { ActionType } from 'generated/prisma/enums';
 import { ActivityLogService } from 'src/activity-log/activity-log.service';
+import { ActionType } from 'src/generated/prisma/enums';
 import { PrismaService } from 'src/prisma/prisma.service';
 
 @Injectable()
