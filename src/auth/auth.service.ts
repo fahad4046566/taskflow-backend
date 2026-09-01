@@ -122,4 +122,19 @@ export class AuthService {
 
     return { access_token: newAccessToken, refresh_token: newRefreshToken };
   }
+
+  async logout(refreshToken: string) {
+    const payload = await this.jwtService
+      .verifyAsync(refreshToken)
+      .catch(() => null);
+    if (!payload) {
+      return;
+    }
+
+    const hashedToken = createHash('sha256').update(refreshToken).digest('hex');
+
+    await this.prisma.refreshToken.deleteMany({
+      where: { userId: payload.sub, token: hashedToken },
+    });
+  }
 }
