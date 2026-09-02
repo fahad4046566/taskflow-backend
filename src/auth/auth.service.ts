@@ -36,7 +36,6 @@ export class AuthService {
         passwordHash: hashedPassword,
       },
     });
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const { passwordHash, ...result } = user;
     return result;
   }
@@ -101,7 +100,7 @@ export class AuthService {
       throw new UnauthorizedException('Invalid refresh token');
     }
 
-    await this.prisma.refreshToken.delete({ where: { id: validToken.id } });
+    await this.prisma.refreshToken.deleteMany({ where: { id: validToken.id } });
 
     const newPayload = { sub: userId, email: payload.email, jti: randomUUID() };
     const newAccessToken = await this.jwtService.signAsync(newPayload, {
